@@ -22,6 +22,7 @@ import net.labymod.api.component.data.NbtDataComponentContainer;
 import net.labymod.api.event.Subscribe;
 import net.labymod.api.event.client.input.MouseScrollEvent;
 import net.labymod.api.event.client.world.ItemStackTooltipEvent;
+import net.labymod.api.event.client.world.ItemStackTooltipEvent.TooltipType;
 import net.labymod.api.nbt.tags.NBTTagCompound;
 import net.labymod.api.notification.NotificationType;
 
@@ -53,7 +54,7 @@ public class ItemStackTooltipListener {
 
     @Subscribe
     public void onItemStackTooltip(ItemStackTooltipEvent event) {
-        if (!this.nbtApi.hasAdvancedToolsTips()) {
+        if (event.type() != TooltipType.ADVANCED) {
             return;
         }
 
