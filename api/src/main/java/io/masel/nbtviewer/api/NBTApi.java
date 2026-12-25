@@ -2,12 +2,22 @@ package io.masel.nbtviewer.api;
 
 import com.google.gson.*;
 import net.labymod.api.component.data.DataComponentContainer;
-import net.labymod.api.reference.annotation.Referenceable;
+import net.labymod.api.component.data.DataComponentKey;
+import net.labymod.api.nbt.tags.NBTTagCompound;
+import net.labymod.api.nbt.tags.NBTTagList;
+import net.labymod.api.nbt.tags.NBTTagNumber;
+import net.labymod.api.nbt.tags.NBTTagString;
+import net.labymod.api.util.logging.Logging;
+import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 
-@Referenceable
-public abstract class NBTApi {
+public class NBTApi {
+
+    private static final Logging LOGGER = Logging.getLogger();
 
     protected final Gson gson = new GsonBuilder()
             .serializeNulls()
@@ -16,19 +26,33 @@ public abstract class NBTApi {
             .create();
 
     /**
-     * Check if the player has enabled advanced tooltips
-     *
-     * @return If the player has enabled advanced tooltips
-     */
-    public abstract boolean hasAdvancedToolsTips();
-
-    /**
      * Pretty print the data components of an ItemStack
      *
      * @param components The data components of the ItemStack
      * @return The pretty printed data components of the ItemStack
      */
-    public abstract String prettyPrint(DataComponentContainer components);
+    public String prettyPrint(DataComponentContainer components) {
+        JsonObject jsonObject = new JsonObject();
+
+        List<DataComponentKey> dataComponentKeys = new ArrayList<>(components.keySet());
+        dataComponentKeys.sort(Comparator.comparing(DataComponentKey::name));
+
+        for (DataComponentKey dataComponentKey : dataComponentKeys) {
+            Object value = components.get(dataComponentKey);
+
+            if (value == null)
+                continue;
+
+            JsonElement parsed = this.parseValue(value);
+
+            if (parsed.isJsonNull())
+                continue;
+
+            jsonObject.add(dataComponentKey.name(), parsed);
+        }
+
+        return this.gson.toJson(jsonObject);
+    }
 
     public String expandedPrettyPrint(DataComponentContainer components) {
         return this.expandedPrettyPrint(components, false, false);
@@ -48,6 +72,30 @@ public abstract class NBTApi {
         } catch (Throwable ignored) {
             return this.prettyPrint(components);
         }
+    }
+
+    private JsonElement parseValue(@NotNull Object content) {
+        try {
+            return switch (content) {
+                case NBTTagNumber<?> value -> new JsonPrimitive(value.toString());
+                case NBTTagString value -> new JsonPrimitive(value.value());
+                case NBTTagCompound value -> this.gson.fromJson(value.toString(), JsonObject.class);
+                case NBTTagList<?, ?> value -> {
+                    JsonArray jsonArray = new JsonArray();
+
+                    for (Object element : value.tags()) {
+                        jsonArray.add(this.parseValue(element));
+                    }
+
+                    yield jsonArray;
+                }
+                default -> new JsonPrimitive(content.toString());
+            };
+        } catch (Throwable cause) {
+            LOGGER.error("Failed to parse NBT data component value", cause);
+        }
+
+        return JsonNull.INSTANCE;
     }
 
     private JsonElement removeEmptyValues(JsonElement element) {

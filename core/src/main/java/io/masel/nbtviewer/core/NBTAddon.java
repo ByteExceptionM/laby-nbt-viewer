@@ -1,7 +1,6 @@
 package io.masel.nbtviewer.core;
 
 import io.masel.nbtviewer.api.NBTApi;
-import io.masel.nbtviewer.api.generated.ReferenceStorage;
 import io.masel.nbtviewer.core.config.NBTAddonConfiguration;
 import io.masel.nbtviewer.core.listener.ItemStackTooltipListener;
 import net.labymod.api.addon.LabyAddon;
@@ -14,7 +13,7 @@ public class NBTAddon extends LabyAddon<NBTAddonConfiguration> {
 
     @Override
     protected void load() {
-        this.nbtApi = ((ReferenceStorage) this.referenceStorageAccessor()).nbtApi();
+        this.nbtApi = new NBTApi();
     }
 
     @Override
